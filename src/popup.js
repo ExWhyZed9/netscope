@@ -40,10 +40,63 @@ function getStatusText(status, statusCode) {
   return statusCode || '200';
 }
 
-function escapeHtml(text) {
+function createCopyBtn(value) {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.type = 'button';
+  btn.dataset.value = value == null ? '' : String(value);
+  btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    copyToClipboard(btn.dataset.value, btn);
+  });
+  return btn;
+}
+
+function createRow(label, valueText, copyValue) {
+  const tr = document.createElement('tr');
+  const labelCell = document.createElement('td');
+  labelCell.textContent = label;
+  const valueCell = document.createElement('td');
+  const span = document.createElement('span');
+  span.className = 'value-cell';
+  span.textContent = valueText == null ? '' : String(valueText);
+  valueCell.appendChild(span);
+  if (copyValue !== undefined && copyValue !== null && copyValue !== '') {
+    valueCell.appendChild(createCopyBtn(copyValue));
+  }
+  tr.append(labelCell, valueCell);
+  return tr;
+}
+
+function createSectionHeader(text) {
+  const tr = document.createElement('tr');
+  tr.className = 'section-header';
+  const td = document.createElement('td');
+  td.colSpan = 2;
+  td.textContent = text;
+  tr.appendChild(td);
+  return tr;
+}
+
+function createPre(text) {
+  const pre = document.createElement('pre');
+  pre.style.whiteSpace = 'pre-wrap';
+  pre.style.wordBreak = 'break-all';
+  pre.style.color = 'var(--text-primary)';
+  pre.style.fontFamily = "'JetBrains Mono', monospace";
+  pre.style.fontSize = '10px';
+  pre.style.lineHeight = '1.6';
+  pre.textContent = text == null ? '' : String(text);
+  return pre;
+}
+
+function createMutedNote(text) {
   const div = document.createElement('div');
+  div.style.color = 'var(--text-muted)';
+  div.style.fontStyle = 'italic';
   div.textContent = text;
-  return div.innerHTML;
+  return div;
 }
 
 function copyToClipboard(text, btn) {
@@ -57,10 +110,6 @@ function copyToClipboard(text, btn) {
   });
 }
 
-function renderCopyBtn(text) {
-  return `<button class="copy-btn" data-value="${text.replace(/"/g, '&quot;')}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>`;
-}
-
 function renderRequests() {
   const filter = filterInput.value.toLowerCase();
   const type = typeFilter.value;
@@ -71,30 +120,52 @@ function renderRequests() {
     return matchFilter && matchType;
   });
 
-  if (filtered.length === 0) {
-    requestList.innerHTML = `
-      <div class="empty-state">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-        </svg>
-        <p>${allRequests.length === 0 ? 'No requests captured' : 'No matching requests'}</p>
-        <span>${allRequests.length === 0 ? 'Network activity will appear here' : 'Try adjusting your filters'}</span>
-      </div>
-    `;
-  } else {
-    requestList.innerHTML = filtered.map(req => `
-      <div class="request-item ${selectedRequest && selectedRequest.id === req.id ? 'selected' : ''}" data-id="${req.id}">
-        <span class="status-badge ${req.status}">${getStatusText(req.status, req.statusCode)}</span>
-        <span class="method">${req.method}</span>
-        <span class="url" title="${req.url}">${req.url}</span>
-        <span class="timestamp">${formatTimestamp(req.startTime)}</span>
-        <span class="time">${req.duration ? formatTime(req.duration) : '-'}</span>
-        <span class="size">${formatSize(req.responseSize)}</span>
-      </div>
-    `).join('');
+  requestList.replaceChildren();
 
-    requestList.querySelectorAll('.request-item').forEach(item => {
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>';
+    const p = document.createElement('p');
+    p.textContent = allRequests.length === 0 ? 'No requests captured' : 'No matching requests';
+    const span = document.createElement('span');
+    span.textContent = allRequests.length === 0 ? 'Network activity will appear here' : 'Try adjusting your filters';
+    empty.append(p, span);
+    requestList.appendChild(empty);
+  } else {
+    filtered.forEach(req => {
+      const item = document.createElement('div');
+      item.className = `request-item${selectedRequest && selectedRequest.id === req.id ? ' selected' : ''}`;
+      item.dataset.id = req.id;
+
+      const status = document.createElement('span');
+      status.className = `status-badge ${req.status}`;
+      status.textContent = getStatusText(req.status, req.statusCode);
+
+      const method = document.createElement('span');
+      method.className = 'method';
+      method.textContent = req.method;
+
+      const url = document.createElement('span');
+      url.className = 'url';
+      url.title = req.url;
+      url.textContent = req.url;
+
+      const timestamp = document.createElement('span');
+      timestamp.className = 'timestamp';
+      timestamp.textContent = formatTimestamp(req.startTime);
+
+      const time = document.createElement('span');
+      time.className = 'time';
+      time.textContent = req.duration ? formatTime(req.duration) : '-';
+
+      const size = document.createElement('span');
+      size.className = 'size';
+      size.textContent = formatSize(req.responseSize);
+
+      item.append(status, method, url, timestamp, time, size);
       item.addEventListener('click', () => selectRequest(item.dataset.id));
+      requestList.appendChild(item);
     });
   }
 
@@ -126,97 +197,85 @@ function renderDetail() {
   if (!selectedRequest) return;
 
   const req = selectedRequest;
-  let html = '';
+  detailContent.replaceChildren();
 
   if (activeTab === 'headers') {
-    html = `
-      <table>
-        <tr><td>URL</td><td><span class="value-cell">${req.url}</span>${renderCopyBtn(req.url)}</td></tr>
-        <tr><td>Method</td><td><span class="value-cell">${req.method}</span>${renderCopyBtn(req.method)}</td></tr>
-        <tr><td>Status</td><td><span class="value-cell">${req.statusCode || '-'}</span>${req.statusCode ? renderCopyBtn(String(req.statusCode)) : ''}</td></tr>
-        <tr><td>Type</td><td><span class="value-cell">${req.type}</span>${renderCopyBtn(req.type)}</td></tr>
-        <tr class="section-header"><td colspan="2">Request Headers</td></tr>
-        ${req.requestHeaders.map(h => `<tr><td>${h.name}</td><td><span class="value-cell">${h.value}</span>${renderCopyBtn(h.value)}</td></tr>`).join('')}
-        <tr class="section-header"><td colspan="2">Response Headers</td></tr>
-        ${req.responseHeaders.map(h => `<tr><td>${h.name}</td><td><span class="value-cell">${h.value}</span>${renderCopyBtn(h.value)}</td></tr>`).join('')}
-      </table>
-    `;
+    const table = document.createElement('table');
+    table.appendChild(createRow('URL', req.url, req.url));
+    table.appendChild(createRow('Method', req.method, req.method));
+    table.appendChild(createRow('Status', req.statusCode || '-', req.statusCode ? String(req.statusCode) : null));
+    table.appendChild(createRow('Type', req.type, req.type));
+    table.appendChild(createSectionHeader('Request Headers'));
+    req.requestHeaders.forEach(h => table.appendChild(createRow(h.name, h.value, h.value)));
+    table.appendChild(createSectionHeader('Response Headers'));
+    req.responseHeaders.forEach(h => table.appendChild(createRow(h.name, h.value, h.value)));
+    detailContent.appendChild(table);
   } else if (activeTab === 'preview') {
     const contentType = req.responseHeaders.find(h => h.name.toLowerCase() === 'content-type');
     const type = contentType ? contentType.value.toLowerCase() : '';
-    
+    let body;
     if (type.includes('json')) {
       try {
-        const body = req.responseBody ? JSON.stringify(JSON.parse(req.responseBody), null, 2) : '(empty)';
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(body)}</pre>`;
+        body = req.responseBody ? JSON.stringify(JSON.parse(req.responseBody), null, 2) : '(empty)';
       } catch {
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(req.responseBody || '(empty)')}</pre>`;
+        body = req.responseBody || '(empty)';
       }
     } else if (type.includes('image')) {
-      html = `<div style="color: var(--text-muted); font-style: italic;">Image preview coming soon</div>`;
+      detailContent.appendChild(createMutedNote('Image preview coming soon'));
+      return;
     } else {
-      html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(req.responseBody || '(empty)')}</pre>`;
+      body = req.responseBody || '(empty)';
     }
+    detailContent.appendChild(createPre(body));
   } else if (activeTab === 'request') {
     const requestBody = req.requestBody;
     if (requestBody) {
+      let body;
       try {
-        const formatted = typeof requestBody === 'string' ? JSON.stringify(JSON.parse(requestBody), null, 2) : requestBody;
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(formatted)}</pre>`;
+        body = typeof requestBody === 'string' ? JSON.stringify(JSON.parse(requestBody), null, 2) : requestBody;
       } catch {
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(requestBody)}</pre>`;
+        body = requestBody;
       }
+      detailContent.appendChild(createPre(body));
+    } else if (req.requestFormData) {
+      detailContent.appendChild(createPre(req.requestFormData));
     } else {
-      const formData = req.requestFormData;
-      if (formData) {
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(formData)}</pre>`;
-      } else {
-        html = `<div style="color: var(--text-muted); font-style: italic;">No request body</div>`;
-      }
+      detailContent.appendChild(createMutedNote('No request body'));
     }
   } else if (activeTab === 'response') {
     const responseBody = req.responseBody;
     if (responseBody) {
       const contentType = req.responseHeaders.find(h => h.name.toLowerCase() === 'content-type');
       const type = contentType ? contentType.value.toLowerCase() : '';
+      let body;
       if (type.includes('json')) {
         try {
-          const formatted = JSON.stringify(JSON.parse(responseBody), null, 2);
-          html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(formatted)}</pre>`;
+          body = JSON.stringify(JSON.parse(responseBody), null, 2);
         } catch {
-          html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(responseBody)}</pre>`;
+          body = responseBody;
         }
-      } else if (type.includes('html')) {
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(responseBody)}</pre>`;
       } else {
-        html = `<pre style="white-space: pre-wrap; word-break: break-all; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;">${escapeHtml(responseBody)}</pre>`;
+        body = responseBody;
       }
+      detailContent.appendChild(createPre(body));
     } else {
-      html = `<div style="color: var(--text-muted); font-style: italic;">No response body captured</div>`;
+      detailContent.appendChild(createMutedNote('No response body captured'));
     }
   } else if (activeTab === 'timing') {
     const startTime = new Date(req.startTime).toLocaleTimeString();
     const duration = req.duration ? formatTime(req.duration) : 'Pending';
     const status = req.status === 'success' ? 'Completed' : req.status === 'error' ? 'Failed' : 'In Progress';
-    
-    html = `
-      <table>
-        <tr><td>Start Time</td><td><span class="value-cell">${startTime}</span>${renderCopyBtn(startTime)}</td></tr>
-        <tr><td>Duration</td><td><span class="value-cell">${duration}</span>${duration !== 'Pending' ? renderCopyBtn(duration) : ''}</td></tr>
-        <tr><td>Status</td><td><span class="value-cell">${status}</span>${renderCopyBtn(status)}</td></tr>
-        ${req.error ? `<tr><td>Error</td><td style="color: var(--error);"><span class="value-cell">${req.error}</span>${renderCopyBtn(req.error)}</td></tr>` : ''}
-      </table>
-    `;
+    const table = document.createElement('table');
+    table.appendChild(createRow('Start Time', startTime, startTime));
+    table.appendChild(createRow('Duration', duration, duration !== 'Pending' ? duration : null));
+    table.appendChild(createRow('Status', status, status));
+    if (req.error) {
+      const errorRow = createRow('Error', req.error, req.error);
+      errorRow.querySelector('td:last-child').style.color = 'var(--error)';
+      table.appendChild(errorRow);
+    }
+    detailContent.appendChild(table);
   }
-
-  detailContent.innerHTML = html;
-  
-  detailContent.querySelectorAll('.copy-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      copyToClipboard(btn.dataset.value, btn);
-    });
-  });
 }
 
 document.querySelectorAll('.detail-tab').forEach(tab => {
@@ -241,7 +300,11 @@ recordBtn.addEventListener('click', () => {
 
 function updateRecordBtn(isRecording) {
   recordBtn.classList.toggle('paused', !isRecording);
-  recordBtn.innerHTML = isRecording ? '<span class="dot"></span> Recording' : '<span class="dot"></span> Paused';
+  recordBtn.replaceChildren();
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  recordBtn.appendChild(dot);
+  recordBtn.appendChild(document.createTextNode(isRecording ? ' Recording' : ' Paused'));
 }
 
 clearBtn.addEventListener('click', () => {
